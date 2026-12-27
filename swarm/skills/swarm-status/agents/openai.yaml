@@ -1,7 +1,7 @@
 interface:
   display_name: "Swarm Status"
   short_description: "Inspect recorded and live swarm progress"
-  default_prompt: "Show this task's existing Swarm status without changing it."
+  default_prompt: "Use Swarm Status to show this thread's Swarm board inline."
 policy:
   allow_implicit_invocation: false
   products:

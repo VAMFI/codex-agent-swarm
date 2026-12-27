@@ -1,6 +1,6 @@
 # Local board CLI
 
-Python 3.9+ standard library only. There is no MCP server, network listener,
+Python 3.9+ standard library only. The board CLI has no network listener,
 background poller, or credential setup. SQLite transactions serialize concurrent
 writes and ownership claims. Use a local disk, not a network filesystem.
 
@@ -59,11 +59,18 @@ records material output with a `[result]` marker. An author, reader, or
 coordinator `result` advances `status.work_revision`; a verifier report does
 not. Record material changes through `result`, including source edits, revised
 findings, briefs, and changed decisions. Ordinary chatter does not invalidate
-verification. Neither command changes task state or delivers a native message.
+verification. Ordinary posts and results leave task state unchanged. Neither
+command delivers a native message.
+
+For the last report of a running assignment, append `--handoff HANDLE` to
+`result` using the exact handle supplied at START. This writes the result
+and moves the task to `needs_review` in the same transaction. A mismatched
+handle or non-running task rejects the entire report. Use plain `result` for
+intermediate findings. A handoff never approves work or proves native exit.
 
 States are `registered`, `running`, `waiting`, `needs_review`, `blocked`,
-`complete`, `interrupted`, and `unknown`. Only the coordinator should update
-these recorded task states, based on real agent results. Changing state clears
+`complete`, `interrupted`, and `unknown`. Apart from the handoff above, only the coordinator
+should update these recorded task states, based on real agent results. Changing state clears
 old evidence unless new evidence is supplied. `complete` requires nonblank
 evidence. For authors/readers, changed state or evidence advances the work
 revision; repeating identical state and evidence does not. Registration and
@@ -155,3 +162,44 @@ reason. Old completion evidence remains in history. Concurrent rebinds against
 the same expected handle allow one winner, with no ownership duplication.
 It does not spawn, stop, wake, or transfer files. Keep history. No automatic
 restart, quota fallback, scheduler, timer, or replay is implemented.
+
+## Dispatch
+
+Use coordinator `post --to all --channel plan` with the current approach,
+owner per unit, dependency and acceptance checks. Use `post --to all --channel
+ready` with the current list of unassigned independent work. Replace it when
+priorities or assignments change. Post a single `-` to clear it. Supply
+`--author coordinator --text-file FILE` as usual. Keep material decisions
+on the normal `result` path so they still invalidate verification.
+
+In a linked coordinator thread, run `python "<dashboard.py>" --check`.
+Compare the suggested names with the native roster, scope and ownership.
+Use native follow-up for an idle worker. Record acceptance or pending review
+before reuse. An idle turn alone never approves a result. If the check is
+unavailable use board status, unread messages and native tools directly.
+
+## Local dashboard
+
+For a new Desktop run with CODEX_THREAD_ID available, resolve
+[dashboard.py](../scripts/dashboard.py) beside the board CLI. From the
+coordinator thread run `python "<absolute dashboard script>" --link "<absolute board path>"`
+once after init. This replaces the local pointer for this thread only. Skip
+linking when the user opts out. For an existing board, link only on explicit
+request after resolving the exact path. Never guess the thread ID, scan for
+other boards or link worker boards from a different thread.
+
+The host starts the stdio MCP server. For a visual request call the Swarm
+plugin's `swarm_show` tool without arguments. For a persistent view use
+**+ → Swarm** beside the thread or **Swarm** in the sidebar. If linking,
+thread metadata or the app is unavailable, report the limitation and use
+normal read-only board status. Do not start a web server.
+
+After registration and each new START, have the worker (including a verifier)
+run `python "<absolute dashboard script>" --identify "<parent thread ID>" "<registered handle>"`
+from its own Codex thread, when authorized. Use the coordinator's actual
+CODEX_THREAD_ID for the parent. The worker command reads its own distinct
+CODEX_THREAD_ID. Skip when missing or shared. Never supply a guessed ID.
+This records a start observation in plugin data without editing the board.
+Start/stop hooks require host trust. Without hooks, continue to record
+`observe` from native evidence. Older links use their thread ID for events until
+relinked. A new link starts a separate event history.

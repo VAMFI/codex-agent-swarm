@@ -268,6 +268,24 @@ class BoardTests(unittest.TestCase):
         self.call('rebind', '--name', 'parser', '--expected-handle', '/root/parser',
                   '--handle', '/root/replacement', '--evidence-file', '-', body='Fresh observation')
 
+    def test_handoff_requests_review_without_approving_or_reopening(self):
+        self.init()
+        self.member()
+        self.call('state', '--name', 'parser', '--state', 'running')
+        args = ('result', '--author', 'parser', '--to', 'coordinator', '--text-file', '-')
+        self.call(*args, body='Partial finding')
+        before = self.call('status')
+        self.assertEqual(before['members'][0]['state'], 'running')
+        self.call(*args, '--handoff', '/root/old', body='Stale worker', ok=False)
+        self.assertEqual(self.call('status'), before)
+        self.call(*args, '--handoff', '/root/parser', body='Checks passed')
+        status = self.call('status')
+        self.assertEqual(status['members'][0]['state'], 'needs_review')
+        self.assertEqual(status['work_revision'], before['work_revision'] + 1)
+        self.complete('parser')
+        self.call(*args, '--handoff', '/root/parser', body='Late report', ok=False)
+        self.assertEqual(self.call('status')['members'][0]['state'], 'complete')
+
     def test_worker_messages_clear_earlier_inactive_snapshot(self):
         self.init()
         self.member()

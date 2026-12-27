@@ -1,6 +1,6 @@
 ---
 name: swarm-status
-description: "Inspect an existing Swarm board and available native state. Report progress, blockers, evidence, and uncertainty without starting or resuming work."
+description: "Inspect an existing Swarm board and available native state. Report progress, blockers, evidence, and uncertainty without starting or resuming work. Open a visual dashboard on request."
 ---
 
 # Inspect a Swarm
@@ -14,6 +14,10 @@ Read `../swarm/references/board.md`. Resolve `../swarm/scripts/board.py` relativ
 to this skill to an absolute path. Run `status`, then `read --since` as needed.
 Consume `has_more` pages using `next_since`; never substitute `status.head` for
 a consumed cursor. Filtered channels need separate cursors.
+
+For an explicit visual dashboard request, follow the
+[local dashboard instructions](../swarm/references/board.md).
+Leave refresh to the page.
 
 Compare recorded task states, last material results, verifier revision/evidence,
 and recorded native observations with read-only native agent status when

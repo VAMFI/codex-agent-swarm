@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "swarm-board": {
+      "command": "python",
+      "args": ["./skills/swarm/scripts/dashboard.py"],
+      "cwd": "."
+    }
+  }
+}

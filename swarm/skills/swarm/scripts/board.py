@@ -267,6 +267,12 @@ def run(db, args):
         if meta['version'] == 2 and args.author != 'coordinator':
             clear_inactive_observation(db, args.author)
         if command == 'result':
+            if args.handoff is not None:
+                member = get_member(db, args.author)
+                if member['handle'] != args.handoff or member['state'] != 'running':
+                    raise ValueError('handoff requires the current running member handle')
+                db.execute("UPDATE members SET state='needs_review',updated_at=? WHERE name=?",
+                           (now(), args.author))
             if args.author == 'coordinator' or get_member(db, args.author)['role'] != 'verifier':
                 advance_work(db)
             text = '[result] ' + text
@@ -349,6 +355,8 @@ def parser():
     for command in ('post', 'result'):
         post = sub.add_parser(command, help='Record chatter' if command == 'post' else
                               'Record material output; invalidates prior verification')
+        if command == 'result':
+            post.add_argument('--handoff', metavar='HANDLE', help='Submit final work for coordinator review')
         post.add_argument('--author', required=True)
         post.add_argument('--to', required=True)
         post.add_argument('--text-file', required=True, help='UTF-8 path or - for stdin')

@@ -49,8 +49,63 @@ Status inspection never spawns, resumes, messages, migrates, or changes a board.
 
 The plugin supplies skills and Python helpers. Codex's native tools execute
 agents and deliver messages. Board posts do not wake idle workers. There is no
-Swarm MCP server, dashboard, autonomous scheduler, background monitor, automatic
-worktree provisioning, or global agent configuration change.
+autonomous scheduler, background monitor, automatic worktree provisioning,
+or global agent configuration change.
+
+## Local dashboard
+
+On Codex Desktop with MCP Apps enabled, use **Swarm** in the sidebar to switch
+between linked boards, or **+ → Swarm** in a conversation to see its board.
+Ask “Show this thread’s Swarm board inline” for a card in the conversation.
+The desktop host starts the plugin's Python stdio server. No HTTP listener,
+browser URL, separate installation or network service is required.
+
+Expand a team member to see evidence, filter the latest 25 messages by
+participant under Activity, or check recorded ownership under Files. The
+visible app refreshes every three seconds. The language button switches
+between English and Chinese. The board records claims and timestamps.
+An open board may have no running agents. Assigned means work was handed out.
+Workers submit final reports with `result --handoff HANDLE` to request review.
+Only the coordinator accepts evidence and closes the run after verification.
+Check live native state and actual artifacts separately.
+
+The coordinator links a new Desktop run by default unless you opt out.
+To associate an older board, ask Swarm to link that exact board in its original
+thread. The helper requires CODEX_THREAD_ID in the coordinator environment:
+
+```sh
+python skills/swarm/scripts/dashboard.py --link "/absolute/path/to/board.sqlite"
+```
+
+Linking stores the title and absolute path in
+`$CODEX_HOME/swarm/boards/<thread-id>.json` (default `~/.codex/swarm/boards`).
+A new link in a thread replaces its previous pointer. Remove that JSON file
+to unlink without deleting the database. The global view can read linked
+boards across projects. The thread and inline views require host-provided
+thread metadata and never fall back to another thread. The server reads SQLite
+in read-only mode. No agents are started or signaled by viewing a board.
+Existing CLI and text-only workflows remain available without app support.
+
+### Coordination and event history
+
+The plan and ready queue show the latest coordinator snapshots. The Graph
+tab replays up to 200 posts with directed message counts and short excerpts.
+Select a connection to jump to its last post. Activity retains the latest
+25 full messages. Recipients are board addresses, including broadcasts.
+
+The optional SubagentStart and SubagentStop hooks record only IDs, event
+state and time under `$CODEX_HOME/swarm/events/<run>/` for linked threads.
+A worker can associate its own thread ID with a registered handle. Reassigning
+work supersedes older events. A stop indicates an idle turn, never acceptance
+or proof that all subprocesses exited. The Stop hook gives one nonblocking
+reminder per board head for unresolved work. Review the hooks in Codex before
+enabling them. No hook wakes workers, blocks user actions or changes SQLite.
+
+See the [dispatch and identity instructions](skills/swarm/references/board.md).
+The coordinator uses native tools to dispatch, check progress and resolve
+stalls. The panel and `dashboard.py --check` show recorded signals even when
+no separate monitor agent is available. Event files remain local. Remove the
+corresponding run directory when discarding a link if desired.
 
 ## Requirements and local installation
 

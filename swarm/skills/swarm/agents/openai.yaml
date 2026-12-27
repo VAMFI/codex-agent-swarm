@@ -1,7 +1,7 @@
 interface:
   display_name: "Swarm"
   short_description: "Coordinate Codex subagents with a shared local board"
-  default_prompt: "Use Swarm for this task with bounded workers and independent verification."
+  default_prompt: "Lead this Swarm from plan to acceptance. Delegate ready work, follow up as workers finish, and arrange independent verification. Show the board inline when ready."
 policy:
   allow_implicit_invocation: false
   products:

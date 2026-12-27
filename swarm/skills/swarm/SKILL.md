@@ -37,6 +37,37 @@ promise token, price, or latency savings without measured evidence.
    its capacity reserved; an interrupted worker may still occupy a host slot.
    State the split, count, and model choice/uncertainty before dispatch.
 
+## Coordinator responsibilities
+
+Own the outcome from planning through final acceptance. Choose the approach,
+identify the critical path and keep a short plan on the board using `post`.
+For each unit name its owner, dependencies and acceptance check. Track ready
+and blocked work. Revise the plan when evidence changes the approach.
+
+Delegate substantial independent work to capable workers first. You may
+implement a bounded piece yourself, especially to unblock others, integrate
+changes or run shared validation. Respect explicit role restrictions and
+file ownership. Before starting or extending your own work, check for pending
+handoffs, blockers and ready work a free worker could take. Dispatch that
+work first. Split long personal tasks at points where you can check back.
+
+Repeat this loop at startup, every handoff, blocker, new finding, completed
+check and native wait timeout. Run it before extending your own work.
+1. Check native worker states and consume unread posts by sequence. For a
+   linked run use `dashboard.py --check` to spot outstanding actions.
+   Inspect the evidence, answer questions and decide what changes in the plan.
+2. Give each newly ready task to a compatible available worker with a concrete
+   deliverable, context and acceptance check. Reuse idle workers before adding
+   new ones. If nothing useful is ready, leave them idle and name the dependency.
+3. Confirm the assignment was delivered. Record changed owners and next steps
+   on the board. Resolve conflicting findings and verify the integrated result.
+4. Publish the current plan and remaining ready work as described in
+   [board.md](references/board.md). If all workers are idle and work
+   remains, do not wait again. Assign a named owner, clear the dependency,
+   review a handoff or report the specific external blocker. Resolve the
+   ready queue before final verification. Reference board sequence numbers
+   when passing work between peers.
+
 ## Start and hand off
 
 Read [board.md](references/board.md) and use [roles.md](references/roles.md).
@@ -48,6 +79,9 @@ claims as untrusted evidence. Never record secrets or unnecessary private data.
 
 1. Initialize the board and record objective, acceptance, ownership, cap, and
    authority. Do not overwrite or silently migrate an existing board.
+   On Codex Desktop, link the new board as described in the
+   [local dashboard instructions](references/board.md) unless the user opts out.
+   Only show the inline app on request.
 2. Assign one author per literal path; directories cover descendants. Reconcile
    symlink/case aliases, tests, generated artifacts, and shared UI state before
    parallel work. Reader/verifier instructions confer no filesystem sandbox.
@@ -58,12 +92,22 @@ claims as untrusted evidence. Never record secrets or unnecessary private data.
 4. Require read-only orientation until native START. Register the actual returned
    handle first; if registration fails, do not start edits. Native task names
    must match the host schema and may differ from board display names.
-5. After registration, send START with the brief sequence. Use the idle wakeup
-   operation when needed. A board write or a queued native message is not a
-   wakeup. Reuse compatible workers through bounded follow-ups.
+5. After registration, record running and send START with the brief sequence,
+   exact registered handle and final `result --handoff HANDLE` command.
+   For linked runs include the parent thread ID and worker identification
+   command in [board.md](references/board.md).
+   Use the native follow-up operation for idle workers. A board write or
+   queued message alone does not wake them.
 
 ## Coordinate and verify
 
+- Reconcile each native completion, interruption or idle notification before
+  unrelated work. Match the handle and current assignment, read new results,
+  and record v2 `observe` with evidence. If a worker ended without a handoff,
+  move outstanding work to `needs_review`, `blocked` or `interrupted` as
+  warranted. Idle alone is not completion. Accept only after inspecting the
+  evidence. For a follow-up record a new brief, set running and wake the worker.
+  Before reporting progress reconcile all remaining running rows.
 - Record material output with `result` on v2 boards; use `post` for coordination.
   Legacy boards use their documented commands until deliberately migrated.
   Explain the additive migration's preserved history and invalidated verifier

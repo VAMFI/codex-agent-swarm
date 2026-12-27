@@ -16,10 +16,12 @@ reference relevant files/board sequences instead of copying full histories.
 > allowed: `<bounds>`. Script `<absolute board.py>`, DB `<absolute board.sqlite>`,
 > recipient `<registered recipient>`. Orient read-only and await native START
 > after registration. After START read your brief sequence. Post material output
-> with `result` on a v2 board (legacy commands only if explicitly using v1),
+> with `result --handoff <registered handle>` for final delivery on a v2 board (legacy commands only if explicitly using v1),
 > then notify the recipient natively with the sequence; relay via coordinator
 > if needed. Include result, evidence, unknowns, and one next action. Stop after
-> this assignment. No nested agents, model switches, publishing, spending, or
+> this assignment. Report blockers and newly discovered independent work to
+> the coordinator promptly, including the decision or input needed. Stay within
+> scope until reassigned. No nested agents, model switches, publishing, spending, or
 > unrelated actions. Do not mark your own state complete.
 
 ## Author
@@ -54,6 +56,7 @@ Use the reader brief with these changes:
 > fixes, nested agents, model switches, publication, or state-complete claims.
 
 For v2 review, capture `status.work_revision` before inspecting/running checks.
+Use `result --handoff <registered handle>` for final delivery.
 Include that exact revision in the result for coordinator use with
 `state --reviewed-revision N`. If work changes during review, recheck the new
 revision; never stamp the latest revision onto an earlier pass.

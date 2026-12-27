@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm</title>
+<style>
+:root { color-scheme:light dark; --bg:#fafafa; --surface:#fff; --line:#e6e6e6;
+  --ink:#232326; --muted:#64646b; --soft:#efeff1; --green:#087760; --amber:#9c5104; --blue:#3155be }
+@media(prefers-color-scheme:dark) {
+  :root { --bg:#191919; --surface:#222; --line:#353535; --ink:#eee;
+    --muted:#aaa; --soft:#303030; --green:#68dab5; --amber:#ffb769; --blue:#9ebdff }
+}
+* { box-sizing:border-box }
+body { margin:auto; max-width:760px; padding:clamp(14px,4vw,28px); background:var(--bg);
+  color:var(--ink); font:14px/1.5 system-ui,sans-serif; overflow-wrap:anywhere }
+header, .row, nav, summary, .actions { display:flex; align-items:center; gap:10px }
+header { font-size:16px; font-weight:650 }
+.actions { margin-left:auto; gap:4px }
+button, select { background:transparent; color:inherit; font:inherit; border:none;
+  cursor:pointer; padding:6px 10px; border-radius:8px }
+button:hover, summary:hover { background:var(--soft) }
+button[aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px #0002 }
+nav { background:var(--soft); padding:3px; border-radius:11px; gap:2px; margin:20px 0 14px }
+nav button { flex:1; color:var(--muted); font-weight:550 }
+#boards { width:100%; margin:18px 0 0 }
+select { border:1px solid var(--line); background:var(--surface); max-width:100%; margin-bottom:12px }
+h1 { font-size:19px; line-height:1.3; margin:0 0 6px; letter-spacing:-.4px }
+small, footer, time, .actions { color:var(--muted); font-size:12px; font-weight:400 }
+footer { margin:18px 0; text-align:center }
+#overview { margin:26px 0; gap:18px }
+#ring { display:grid; place-items:center; flex:none; width:68px; height:68px; border-radius:50%;
+  background:conic-gradient(var(--green) var(--progress,0%),var(--line) 0) }
+#count { display:grid; place-items:center; width:58px; height:58px; border-radius:50%;
+  background:var(--bg); font-size:17px; font-weight:650 }
+#list { border-radius:14px; background:var(--surface); border:1px solid var(--line) }
+details+details, article+article { border-top:1px solid var(--line) }
+summary,article { padding:14px; border-radius:12px }
+summary { cursor:pointer; list-style:none }
+summary::after { content:'›'; color:var(--muted); font-size:19px }
+details[open] summary::after { transform:rotate(90deg) }
+summary b { flex:1 }
+summary small { display:block }
+i { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:10px;
+  background:var(--soft); font:600 14px system-ui }
+strong { font-size:12px; font-weight:550; color:var(--muted); max-width:40% }
+strong::before { content:'●'; font-size:9px; margin-right:5px }
+.assigned,.started { color:var(--blue) }
+.complete { color:var(--green) }
+.blocked,.interrupted,.needs_review,.stale,#error { color:var(--amber) }
+.info { padding:0 16px 16px }
+p { margin:6px 0; white-space:pre-wrap }
+code { display:block; margin:6px 0; font-size:12px }
+article time { margin-left:auto }
+#attention:not(:empty), #plan[open] { background:var(--surface); padding:10px 14px; border-radius:12px; margin-bottom:10px }
+#attention:not(:empty) { border-left:3px solid var(--amber); font-size:13px }
+#attention b { color:var(--amber) }
+#plan summary { padding:6px 0; font-weight:600 }
+#plan p { max-height:12em; overflow:auto }
+nav button { padding:6px 3px; font-size:13px }
+#replay:not([hidden]) { display:flex; align-items:center; margin:0 0 8px; gap:4px }
+#replay button { padding:6px }
+#replay input { flex:1; min-width:40px; accent-color:var(--green) }
+#list svg { display:block; max-height:340px; width:100% }
+#list svg text { fill:var(--ink); font-size:12px; font-weight:600 }
+#list svg circle { fill:var(--surface); stroke:var(--line) }
+#list svg .highlight { stroke:var(--green); stroke-width:2 }
+#list svg path { fill:none; stroke:var(--muted); opacity:.4 }
+#list svg path.latest { stroke:var(--green); opacity:1 }
+#list article button { text-align:left; padding:4px 0 }
+#list article button:hover { color:var(--green) }
+</style>
+<header>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+<path d="M12 2 17 5v6l-5 3-5-3V5zM7 11l-5 3v6l5 3 5-3v-6m5-3 5 3v6l-5 3-5-3"/>
+</svg>Swarm
+<div class="actions"><time id="sync"></time><button id="refresh">↻</button><button id="language"></button></div>
+</header>
+<div id="error" role="alert"></div>
+<select id="boards" hidden></select>
+<div id="overview" class="row">
+<div id="ring"><div id="count">—</div></div>
+<div><h1 id="title">Swarm</h1><small id="summary"></small></div>
+</div>
+<div id="attention" role="status"></div>
+<details id="plan" hidden><summary></summary><p></p></details>
+<nav><button id="team"></button><button id="graph"></button><button id="messages"></button><button id="files"></button></nav>
+<div id="replay" hidden>
+<button id="play"></button><input type="range" min="0" id="cursor"><button id="latest"></button>
+</div>
+<select id="filter" hidden></select>
+<div id="list"></div>
+<footer id="notice"></footer>
+<script>
+const el = id => document.getElementById(id);
+let zh = navigator.language.startsWith('zh');
+const t = (en, cn) => zh ? cn : en;
+const labels = {
+  author:'开发', reader:'分析', verifier:'验收', registered:'已注册', running:'进行中',
+  waiting:'等待中', needs_review:'待审核', blocked:'受阻', complete:'已完成',
+  interrupted:'中断', unknown:'未知', open:'未结案', assigned:'已派工', pending_close:'待结案', pending_review:'待最终验收', completed:'已结束', cancelled:'已取消',
+  started:'已启动', ready:'待分派 · 可复用候选', dispatch:'待派工', reconcile:'核对交付', review:'审核结果', unblock:'排除阻塞', verify:'安排复验', finish:'确认结案',
+  stale:'需复验', idle:'空闲', not_found:'未找到'
+};
+const label = key => zh && Object.hasOwn(labels, key) ? labels[key] : key.replaceAll('_', ' ');
+function add(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function stamp(value) {
+  const date = new Date(value);
+  return isNaN(date) ? value : date.toLocaleString();
+}
+function state(m) {
+  if (m.state === 'running') {
+    if (board.outcome === 'cancelled') return 'cancelled';
+    if (!m.native_observed_at || m.native_observed_at < m.updated_at) return 'assigned';
+    if (m.native_state === 'running') return 'started';
+    if (m.native_state === 'completed') return 'needs_review';
+    if (['idle', 'interrupted', 'not_found'].includes(m.native_state)) return m.native_state;
+    return 'assigned';
+  }
+  return m.role === 'verifier' && m.state === 'complete' && !m.verification_current ? 'stale' : m.state;
+}
+let board, previous, current, pending, serial = 0, view = 'team';
+const expanded = new Set();
+let position = null, timer;
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  el('play').textContent = t('Play', '播放');
+}
+function drawGraph() {
+  const list = el('list');
+  const history = board.timeline;
+  const last = history.at(-1);
+  if (!last) return;
+  const index = position == null ? history.length - 1 : history.findIndex(m => m.seq >= position);
+  el('cursor').max = history.length - 1;
+  el('cursor').value = Math.min(index, history.length - 1);
+  const rows = history.slice(0, Number(el('cursor').value) + 1);
+  const post = rows.at(-1);
+  list.replaceChildren();
+  const names = [...new Set(['coordinator', ...rows.flatMap(m => [m.author, m.recipient])])];
+  const edges = new Map();
+  for (const m of rows) {
+    const key = m.author + ' → ' + m.recipient;
+    const count = (edges.get(key)?.count || 0) + 1;
+    edges.set(key, {from:m.author, to:m.recipient, count, seq:m.seq});
+  }
+  function svg(parent, tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+    parent.append(node);
+    return node;
+  }
+  const canvas = svg(list, 'svg', {viewBox:'0 0 360 286', 'aria-hidden':'true'});
+  const points = new Map();
+  names.forEach((name,i) => {
+    const angle = (i-1)*2*Math.PI/(names.length-1) - Math.PI/2;
+    points.set(name, i ? [180+123*Math.cos(angle),136+99*Math.sin(angle)] : [180,136]);
+  });
+  for (const edge of edges.values()) {
+    const [x,y] = points.get(edge.from), [u,v] = points.get(edge.to);
+    if (edge.from === edge.to) continue;
+    const angle = Math.atan2(v-y,u-x);
+    const endX = u-20*Math.cos(angle), endY = v-20*Math.sin(angle);
+    const group = svg(canvas,'g',{transform:'translate('+endX+' '+endY+') rotate('+angle*180/Math.PI+')'});
+    svg(group,'path',{d:'M'+(20-Math.hypot(v-y,u-x))+' 0 H0 M-6 -4 L0 0 L-6 4',
+      'stroke-width':Math.min(4,1+Math.log2(edge.count)),class:edge.seq===post.seq?'latest':''});
+  }
+  for (const [name,[x,y]] of points) {
+    svg(canvas,'circle',{cx:x,cy:y,r:16,class:[post.author,post.recipient].includes(name)?'highlight':''});
+    svg(canvas,'text',{x,y:y+4,'text-anchor':'middle'}).textContent = name[0].toUpperCase();
+    svg(canvas,'text',{x,y:y+31,'text-anchor':'middle'}).textContent =
+      name==='coordinator'?t('Lead','主协调'):name==='all'?t('All','全员'):name.slice(0,12);
+  }
+  const item = add(list, 'article', '');
+  add(item,'small','#'+post.seq+' · '+stamp(post.at)+' · '+t('Last 200 posts','最近 200 条'));
+  add(item,'div',post.author+' → '+post.recipient);
+  add(item,'p',post.text);
+  const stats = add(list,'article','');
+  for (const [key,edge] of [...edges].sort((a,b)=>b[1].seq-a[1].seq)) {
+    const button = add(stats,'button',key+'  × '+edge.count+'  ·  #'+edge.seq);
+    button.onclick = () => { pause(); position=edge.seq; drawGraph(); };
+    add(stats,'br','');
+  }
+}
+el('cursor').oninput = () => {
+  pause();
+  position = board.timeline[Number(el('cursor').value)].seq;
+  drawGraph();
+};
+el('latest').onclick = () => { pause(); position=null; drawGraph(); };
+el('play').onclick = () => {
+  if (timer) return pause();
+  if (position == null || position >= board.head) position=board.timeline[0].seq;
+  el('play').textContent = t('Pause','暂停');
+  drawGraph();
+  timer = setInterval(() => {
+    const next = board.timeline.find(m => m.seq > position);
+    if (!next) return el('latest').click();
+    position = next.seq;
+    drawGraph();
+  }, 1100);
+};
+function render() {
+  document.documentElement.lang = zh ? 'zh' : 'en';
+  el('language').textContent = t('中文', 'EN');
+  el('refresh').ariaLabel = el('refresh').title = t('Refresh', '刷新');
+  el('graph').textContent = t('Graph','协作图');
+  el('cursor').ariaLabel = t('Replay posts','回放消息');
+  el('latest').textContent = t('Latest','最新');
+  if (view !== 'graph' || !board) pause();
+  el('play').textContent = timer ? t('Pause','暂停') : t('Play','播放');
+  el('replay').hidden = view !== 'graph' || !board?.timeline?.length;
+  el('attention').replaceChildren();
+  el('plan').hidden = !board?.plan;
+  el('plan').querySelector('summary').textContent = t('Current plan','当前计划');
+  el('plan').querySelector('p').textContent = board?.plan || '';
+  if (board?.ready && board.outcome === 'active') add(el('attention'),'p',board.ready);
+  for (const [action,names] of Object.entries(board?.attention || {})) {
+    const title = action === 'no_active' ? t('No active assignments · check dependencies', '暂无执行中的派工，请检查依赖')
+      : action === 'verify' && !names.length ? t('Assign verifier','安排独立验收') : label(action);
+    add(el('attention'), action === 'no_active' ? 'b' : 'div', title + (names.length ? ' · '+names.join(', ') : ''));
+  }
+  el('team').textContent = t('Team', '成员');
+  el('messages').textContent = t('Activity', '动态');
+  el('files').textContent = t('Files', '文件');
+  el('notice').textContent = t('Recorded events · Refresh every 3s while visible',
+    '最近观测记录 · 页面可见时每 3 秒刷新');
+  for (const button of document.querySelectorAll('nav button'))
+    button.setAttribute('aria-pressed', button.id === view);
+  el('boards').ariaLabel = t('Linked boards', '已关联看板');
+  if (!board) {
+    el('title').textContent = t('No board available', '暂无可用看板');
+    el('summary').textContent = t('Start a Swarm run or link an existing board in its thread.',
+      '启动 Swarm 任务，或在原对话中关联已有看板。');
+    el('list').replaceChildren();
+    el('count').textContent = '—';
+    el('ring').style.setProperty('--progress', '0%');
+    el('filter').hidden = true;
+    return;
+  }
+  const done = board.members.filter(m => state(m) === 'complete').length;
+  const total = board.members.length;
+  el('ring').style.setProperty('--progress', (total ? done / total * 100 : 0) + '%');
+  el('count').textContent = done + '/' + total;
+  el('title').textContent = board.title;
+  let outcome = board.outcome;
+  if (outcome === 'active') {
+    outcome = !board.ready && total > 0 && done === total
+      ? (board.members.some(m => m.verification_current) ? 'pending_close' : 'pending_review')
+      : 'open';
+  }
+  el('summary').textContent = [label(outcome), t('Revision ', '修订 ') + (board.work_revision ?? '—'),
+    done + t(' complete', ' 人已完成')].join('  ·  ');
+  const filter = el('filter');
+  filter.hidden = view !== 'messages';
+  const list = el('list');
+  const focused = document.activeElement.closest('summary')?.dataset.name;
+  list.replaceChildren();
+  if (view === 'graph' && board.timeline?.length) return drawGraph();
+  if (view === 'messages') {
+    const selected = filter.value;
+    filter.ariaLabel = t('Filter by agent', '按成员筛选');
+    filter.replaceChildren(new Option(t('All · latest 25', '全部 · 最近 25 条'), ''));
+    for (const m of board.members) filter.add(new Option(m.name, m.name, false, selected === m.name));
+    for (const m of board.messages) {
+      if (filter.value && ![m.author, m.recipient].includes(filter.value)) continue;
+      const item = add(list, 'article', '');
+      const row = add(item, 'div', '');
+      row.className = 'row';
+      add(row, 'b', m.author + ' → ' + m.recipient);
+      add(row, 'time', stamp(m.at));
+      add(item, 'small', '#' + m.seq + ' · ' + m.channel);
+      add(item, 'p', m.text);
+    }
+  } else for (const m of board.members) {
+    if (view === 'files') {
+      if (!m.owns.length) continue;
+      const item = add(list, 'article', '');
+      add(item, 'b', m.name);
+      for (const path of m.owns) add(item, 'code', path);
+      continue;
+    }
+    const card = add(list, 'details', '');
+    const row = add(card, 'summary', '');
+    row.dataset.name = m.name;
+    add(row, 'i', m.name[0].toUpperCase());
+    const name = add(row, 'b', m.name);
+    add(name, 'small', label(m.role));
+    const status = state(m);
+    add(row, 'strong', status === 'stale' ? t('Review needed', '需复验') : label(status)).className = status;
+    const info = add(card, 'div', '');
+    info.className = 'info';
+    add(info, 'small', t('Updated ', '更新于 ') + stamp(m.updated_at));
+    for (const path of m.owns) add(info, 'code', path);
+    if (m.reviewed_revision != null) add(info, 'p', t('Reviewed revision ', '已验收修订 ') + m.reviewed_revision);
+    if (m.evidence) add(info, 'p', m.evidence);
+    if (m.native_observed_at) add(info, 'small', t('Observed ', '观测记录 ') + label(m.native_state) + ' · ' + stamp(m.native_observed_at));
+    card.open = expanded.has(m.name);
+    card.ontoggle = () => card.open ? expanded.add(m.name) : expanded.delete(m.name);
+    if (focused === m.name) row.focus({preventScroll:true});
+  }
+  if (!list.childElementCount) add(list, 'article', t('No records in this view', '暂无记录'));
+}
+function post(message) {
+  window.parent.postMessage({jsonrpc:'2.0', ...message}, '*');
+}
+function unavailable() {
+  pending = null;
+  el('error').textContent = t('Refresh failed. Records may be stale.', '刷新失败，记录可能已过期。');
+}
+function update(data) {
+  if (!data || !data.view) return unavailable();
+  el('sync').textContent = new Date().toLocaleTimeString();
+  el('error').textContent = '';
+  const raw = JSON.stringify(data);
+  if (raw === previous) return;
+  if (data.key !== current?.key || data.board?.run !== current?.board?.run || !data.board) {
+    pause();
+    position = null;
+    expanded.clear();
+    el('filter').value = '';
+  }
+  current = data;
+  previous = raw;
+  board = data.board;
+  const picker = el('boards');
+  picker.hidden = data.view !== 'global' || !data.choices.length;
+  picker.replaceChildren(...data.choices.map(c => new Option(c.title, c.key, false, c.key === data.key)));
+  render();
+}
+function refresh() {
+  if (!current || pending || document.hidden) return;
+  const global = current.view === 'global';
+  pending = ++serial;
+  const id = pending;
+  post({id, method:'tools/call', params:{
+    name: global ? 'swarm_dashboard' : 'swarm_panel',
+    arguments: global && el('boards').value ? {key:el('boards').value} : {}
+  }});
+  setTimeout(() => { if (pending === id) unavailable(); }, 8000);
+}
+window.addEventListener('message', event => {
+  const msg = event.data;
+  if (event.source !== window.parent || msg?.jsonrpc !== '2.0') return;
+  if (msg.id === 0 && msg.result) {
+    post({method:'ui/notifications/initialized', params:{}});
+  } else if (msg.method === 'ui/notifications/tool-result') {
+    update(msg.params?._meta);
+  } else if (pending && msg.id === pending) {
+    pending = null;
+    update(msg.result?._meta);
+  }
+});
+el('boards').onchange = () => { pending = null; refresh(); };
+for (const button of document.querySelectorAll('nav button'))
+  button.onclick = () => { view = button.id; render(); };
+el('language').onclick = () => { zh = !zh; render(); };
+el('filter').onchange = render;
+el('refresh').onclick = refresh;
+render();
+post({id:0, method:'ui/initialize', params:{
+  appInfo:{name:'Swarm',version:'0.2.1'}, appCapabilities:{}, protocolVersion:'2026-01-26'
+}});
+new ResizeObserver(() => post({method:'ui/notifications/size-changed',
+  params:{height:document.body.offsetHeight}})).observe(document.body);
+setInterval(refresh, 3000);
+</script>
+</html>
